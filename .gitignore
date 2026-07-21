@@ -1,0 +1,2 @@
+# Private settings: this file may contain an API key and must never be shared.
+.env

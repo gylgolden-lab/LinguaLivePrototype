@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="LinguaLive gives language learners conversational practice alongside their lessons."
+    />
+    <title>LinguaLive | French Conversation Practice</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="app" class="app-shell" aria-live="polite"></main>
+    <!-- Step 1 is self-contained so it works when this file is opened directly in a browser. -->
+    <script>
+      // Conversation information is kept together, making future scenarios easy to add.
+      const scenarios = [
+        {
+          id: "new-friend",
+          number: "01",
+          title: "Meet a New Friend",
+          description: "Introduce yourself, share where you are from, and get to know someone new.",
+          avatarPrompt: "Claire will help you practise friendly introductions in French.",
+          lesson: {
+            opening: "Bonjour ! Je m'appelle Claire. Comment tu t'appelles ?",
+            phases: [
+              "Say hello and share your name.",
+              "Say where you are from: Je viens de…",
+              "Ask Claire one friendly question, such as Comment ça va ?",
+            ],
+            expressions: [
+              ["Bonjour, je m'appelle…", "Hello, my name is…"],
+              ["Je viens de…", "I come from…"],
+              ["Enchanté(e) !", "Nice to meet you!"],
+            ],
+            pronunciation: "In bonjour, the final r is gentle and comes from the back of the throat—do not pronounce it like an English r.",
+            closing: "Bravo ! Tu as fait une très bonne première conversation en français.",
+          },
+        },
+        {
+          id: "cafe-barista",
+          number: "02",
+          title: "Café Barista",
+          description: "Order a drink, ask a simple question, and enjoy a natural café exchange.",
+          avatarPrompt: "Claire will help you practise a relaxed café conversation in French.",
+          lesson: {
+            opening: "Bonjour ! Bienvenue au café. Qu'est-ce que vous désirez ?",
+            phases: [
+              "Greet Claire and order a drink politely.",
+              "Choose a size or answer a simple follow-up question.",
+              "Say thank you and end the exchange naturally.",
+            ],
+            expressions: [
+              ["Je voudrais…", "I would like…"],
+              ["Un café, s'il vous plaît.", "A coffee, please."],
+              ["Merci, bonne journée !", "Thank you, have a nice day!"],
+            ],
+            pronunciation: "In café, put a little emphasis on the final é: cah-FAY.",
+            closing: "Excellent ! Tu as commandé au café avec beaucoup d'assurance.",
+          },
+        },
+      ];
+
+      const app = document.querySelector("#app");
+      const getScenario = (id) => scenarios.find((scenario) => scenario.id === id);
+      const brand = () => `<div class="brand"><span class="brand-mark" aria-hidden="true">L</span>LinguaLive</div>`;
+      const goTo = (route) => { window.location.hash = route; };
+
+      function homePage() {
+        return `<section class="page home">${brand()}<h1>Speak French with more confidence.</h1><p class="lead">LinguaLive is your encouraging conversation partner—here to help you practise what you are already learning.</p><button class="button button-primary" data-route="scenarios">Start Your First Conversation</button></section>`;
+      }
+
+      function scenariosPage() {
+        const cards = scenarios.map((scenario) => `<button class="scenario-card" data-scenario="${scenario.id}"><span class="card-number">${scenario.number}</span><h2>${scenario.title}</h2><p>${scenario.description}</p></button>`).join("");
+        return `<section class="page"><header class="topbar">${brand()}<button class="back-link" data-route="home">Back</button></header><p class="eyebrow">Beginner French</p><h1 class="page-heading">Choose a conversation.</h1><p class="page-intro">Pick a real-world situation. Claire will guide you from there.</p><div class="scenario-grid">${cards}</div></section>`;
+      }
+
+      function conversationPage(scenario) {
+        return `<section class="page"><header class="topbar">${brand()}<button class="back-link" data-route="scenarios">Change scenario</button></header><div class="conversation-layout"><section class="avatar-stage" id="avatar-stage" aria-label="Claire's avatar area"><div class="avatar-circle" aria-hidden="true">C</div><h2>Claire</h2><p>Claire is ready for your ${scenario.title.toLowerCase()} conversation.</p></section><section class="conversation-panel"><span class="status">Scenario selected</span><h1>${scenario.title}</h1><p>${scenario.avatarPrompt}</p><button class="button button-primary" data-live-scenario="${scenario.id}">Start live conversation</button><button class="button button-secondary" data-preview="${scenario.id}">Preview Claire's plan</button><p class="live-message" id="live-message">Claire will speak in French and already knows this scenario.</p><div class="scenario-summary"><strong>Your privacy</strong><p>Your microphone permission is requested only by the live conversation. LinguaLive does not show your private LiveAvatar key to learners.</p></div></section></div></section>`;
+      }
+
+      async function startLiveConversation(scenarioId) {
+        const stage = document.querySelector("#avatar-stage");
+        const message = document.querySelector("#live-message");
+        const button = document.querySelector("[data-live-scenario]");
+        if (!stage || !message || !button) return;
+
+        button.disabled = true;
+        button.textContent = "Connecting Claire…";
+        message.textContent = "Preparing your French conversation…";
+
+        try {
+          const response = await fetch("/api/liveavatar/embed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scenarioId }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.message || "Claire could not connect.");
+
+          stage.innerHTML = `<iframe class="live-avatar-frame" src="${result.url}" allow="microphone; autoplay; camera" title="Claire's live French conversation"></iframe>`;
+          message.textContent = "Claire is live. Allow microphone access when your browser asks.";
+        } catch (error) {
+          message.textContent = error.message.includes("Failed to fetch")
+            ? "Please open LinguaLive using Start LinguaLive.cmd, then try again."
+            : error.message;
+          button.disabled = false;
+          button.textContent = "Try again";
+        }
+      }
+
+      function lessonPreviewPage(scenario) {
+        const steps = scenario.lesson.phases.map((phase, index) => `<li><strong>${index + 1}.</strong> ${phase}</li>`).join("");
+        const expressions = scenario.lesson.expressions.map(([french, english]) => `<li><strong>${french}</strong><span>${english}</span></li>`).join("");
+        return `<section class="page"><header class="topbar">${brand()}<button class="back-link" data-route="conversation/${scenario.id}">Back to conversation</button></header><p class="eyebrow">Claire's teaching plan · about 3 minutes</p><h1 class="page-heading">${scenario.title}</h1><div class="lesson-preview"><section><h2>Opening in French</h2><p class="french-copy">${scenario.lesson.opening}</p><h2>Conversation flow</h2><ol class="plan-list">${steps}</ol></section><section><h2>Three useful expressions</h2><ul class="expression-list">${expressions}</ul><h2>Pronunciation focus</h2><p>${scenario.lesson.pronunciation}</p><h2>Claire's close</h2><p class="french-copy">${scenario.lesson.closing}</p></section></div></section>`;
+      }
+
+      function render() {
+        const route = window.location.hash.replace("#", "") || "home";
+        if (route === "scenarios") app.innerHTML = scenariosPage();
+        else if (route.startsWith("preview/")) {
+          const scenario = getScenario(route.split("/")[1]);
+          app.innerHTML = scenario ? lessonPreviewPage(scenario) : homePage();
+        }
+        else if (route.startsWith("conversation/")) {
+          const scenario = getScenario(route.split("/")[1]);
+          app.innerHTML = scenario ? conversationPage(scenario) : homePage();
+        } else app.innerHTML = homePage();
+      }
+
+      app.addEventListener("click", (event) => {
+        const routeButton = event.target.closest("[data-route]");
+        const scenarioButton = event.target.closest("[data-scenario]");
+        const previewButton = event.target.closest("[data-preview]");
+        const liveButton = event.target.closest("[data-live-scenario]");
+        if (routeButton) goTo(routeButton.dataset.route);
+        if (scenarioButton) goTo(`conversation/${scenarioButton.dataset.scenario}`);
+        if (previewButton) goTo(`preview/${previewButton.dataset.preview}`);
+        if (liveButton) startLiveConversation(liveButton.dataset.liveScenario);
+      });
+      window.addEventListener("hashchange", render);
+      render();
+    </script>
+  </body>
+</html>
